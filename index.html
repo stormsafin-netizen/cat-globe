@@ -1,0 +1,1352 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>猫種ワールドグローブ</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #0b1021; overflow: hidden; font-family: system-ui, sans-serif; }
+    #globe { width: 100vw; height: 100vh; }
+    #search-bar { position: fixed; top: 16px; left: 16px; z-index: 10; }
+    #search-input { width: 240px; padding: 10px 14px; border-radius: 24px; border: none; background: rgba(16,22,46,0.9); color: #f0f3ff; font-size: 14px; outline: none; box-shadow: 0 2px 12px rgba(0,0,0,.3); }
+    #search-input::placeholder { color: #9fb0e0; }
+    #breed-count { margin-top: 8px; font-size: 12px; color: #9fb0e0; padding-left: 4px; }
+    .panel { position: fixed; top: 0; right: 0; width: 340px; max-width: 90vw; height: 100%; background: rgba(16,22,46,0.96); color: #f0f3ff; box-sizing: border-box; padding: 24px; overflow-y: auto; transform: translateX(0); transition: transform .3s ease; box-shadow: -4px 0 24px rgba(0,0,0,.4); }
+    .panel.hidden { transform: translateX(100%); }
+    .panel h2 { margin: 12px 0 0; }
+    #panel-name-en { color: #9fb0e0; margin: 2px 0 12px; font-size: 14px; }
+    .panel-photo { width: 100%; height: 200px; border-radius: 12px; background: #1b2347 center/cover no-repeat; display: flex; align-items: center; justify-content: center; color: #9fb0e0; font-size: 13px; }
+    .panel dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 12px 0; font-size: 14px; }
+    .panel dt { color: #9fb0e0; }
+    #panel-close { position: absolute; top: 12px; right: 16px; background: none; border: none; color: #f0f3ff; font-size: 28px; line-height: 1; cursor: pointer; padding: 4px 8px; }
+    @media (max-width: 600px) {
+      .panel { width: 100%; max-width: 100%; height: auto; max-height: 72vh; top: auto; bottom: 0; left: 0; padding: 20px 20px 32px; border-radius: 18px 18px 0 0; transform: translateY(0); box-shadow: 0 -4px 24px rgba(0,0,0,.5); }
+      .panel.hidden { transform: translateY(100%); }
+      .panel h2 { margin-top: 8px; }
+      .panel-photo { height: 180px; }
+      #search-input { width: calc(100vw - 32px); max-width: 360px; box-sizing: border-box; }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/globe.gl@2.32.0/dist/globe.gl.min.js"></script>
+</head>
+<body>
+  <div id="search-bar">
+    <input id="search-input" list="breed-list" placeholder="猫種を検索…" autocomplete="off" />
+    <datalist id="breed-list"></datalist>
+    <div id="breed-count"></div>
+  </div>
+  <div id="globe"></div>
+  <aside id="panel" class="panel hidden">
+    <button id="panel-close" aria-label="閉じる">×</button>
+    <div id="panel-photo" class="panel-photo"></div>
+    <h2 id="panel-name"></h2>
+    <p id="panel-name-en"></p>
+    <dl id="panel-meta"></dl>
+    <p id="panel-desc"></p>
+  </aside>
+  <script>
+    const BREEDS = [
+      {
+            "id": "abys",
+            "name": "アビシニアン",
+            "nameEn": "Abyssinian",
+            "origin": "エジプト",
+            "lat": 26.8,
+            "lng": 30.8,
+            "lifespan": "14〜15年",
+            "temperament": [
+                  "活発",
+                  "精力的",
+                  "独立心が強い",
+                  "賢い",
+                  "穏やか"
+            ],
+            "description": "エジプト原産の猫種。気質は活発、精力的、独立心が強い。寿命は約14〜15年。"
+      },
+      {
+            "id": "acur",
+            "name": "アメリカン・カール",
+            "nameEn": "American Curl",
+            "origin": "アメリカ",
+            "lat": 39.5,
+            "lng": -98.4,
+            "lifespan": "12〜16年",
+            "temperament": [
+                  "愛情深い",
+                  "好奇心旺盛",
+                  "賢い",
+                  "よく構ってほしがる",
+                  "元気",
+                  "遊び好き",
+                  "社交的"
+            ],
+            "description": "アメリカ原産の猫種。気質は愛情深い、好奇心旺盛、賢い。寿命は約12〜16年。"
+      },
+      {
+            "id": "asho",
+            "name": "アメリカン・ショートヘア",
+            "nameEn": "American Shorthair",
+            "origin": "アメリカ",
+            "lat": 39.5,
+            "lng": -98.4,
+            "lifespan": "15〜17年",
+            "temperament": [
+                  "活発",
+                  "好奇心旺盛",
+                  "おっとり",
+                  "遊び好き",
+                  "落ち着いている"
+            ],
+            "description": "アメリカ原産の猫種。気質は活発、好奇心旺盛、おっとり。寿命は約15〜17年。"
+      },
+      {
+            "id": "abob",
+            "name": "アメリカン・ボブテイル",
+            "nameEn": "American Bobtail",
+            "origin": "アメリカ",
+            "lat": 39.5,
+            "lng": -98.4,
+            "lifespan": "11〜15年",
+            "temperament": [
+                  "賢い",
+                  "よく構ってほしがる",
+                  "元気",
+                  "遊び好き",
+                  "繊細"
+            ],
+            "description": "アメリカ原産の猫種。気質は賢い、よく構ってほしがる、元気。寿命は約11〜15年。"
+      },
+      {
+            "id": "awir",
+            "name": "アメリカン・ワイヤーヘア",
+            "nameEn": "American Wirehair",
+            "origin": "アメリカ",
+            "lat": 39.5,
+            "lng": -98.4,
+            "lifespan": "14〜18年",
+            "temperament": [
+                  "愛情深い",
+                  "好奇心旺盛",
+                  "穏やか",
+                  "賢い",
+                  "よく構ってほしがる",
+                  "元気",
+                  "忠実",
+                  "遊び好き",
+                  "分別がある",
+                  "社交的"
+            ],
+            "description": "アメリカ原産の猫種。気質は愛情深い、好奇心旺盛、穏やか。寿命は約14〜18年。"
+      },
+      {
+            "id": "amau",
+            "name": "アラビアン・マウ",
+            "nameEn": "Arabian Mau",
+            "origin": "アラブ首長国連邦",
+            "lat": 24.0,
+            "lng": 54.0,
+            "lifespan": "12〜14年",
+            "temperament": [
+                  "愛情深い",
+                  "機敏",
+                  "好奇心旺盛",
+                  "独立心が強い",
+                  "遊び好き",
+                  "忠実"
+            ],
+            "description": "アラブ首長国連邦原産の猫種。気質は愛情深い、機敏、好奇心旺盛。寿命は約12〜14年。"
+      },
+      {
+            "id": "esho",
+            "name": "エキゾチック・ショートヘア",
+            "nameEn": "Exotic Shorthair",
+            "origin": "アメリカ",
+            "lat": 39.5,
+            "lng": -98.4,
+            "lifespan": "12〜15年",
+            "temperament": [
+                  "愛情深い",
+                  "優しい",
+                  "忠実",
+                  "静か",
+                  "穏やか"
+            ],
+            "description": "アメリカ原産の猫種。気質は愛情深い、優しい、忠実。寿命は約12〜15年。"
+      },
+      {
+            "id": "emau",
+            "name": "エジプシャン・マウ",
+            "nameEn": "Egyptian Mau",
+            "origin": "エジプト",
+            "lat": 26.8,
+            "lng": 30.8,
+            "lifespan": "18〜20年",
+            "temperament": [
+                  "機敏",
+                  "甘えん坊",
+                  "穏やか",
+                  "賢い",
+                  "元気",
+                  "忠実",
+                  "遊び好き"
+            ],
+            "description": "エジプト原産の猫種。気質は機敏、甘えん坊、穏やか。寿命は約18〜20年。"
+      },
+      {
+            "id": "aege",
+            "name": "エーゲ",
+            "nameEn": "Aegean",
+            "origin": "ギリシャ",
+            "lat": 39.0,
+            "lng": 22.0,
+            "lifespan": "9〜12年",
+            "temperament": [
+                  "愛情深い",
+                  "社交的",
+                  "賢い",
+                  "遊び好き",
+                  "活発"
+            ],
+            "description": "ギリシャ原産の猫種。気質は愛情深い、社交的、賢い。寿命は約9〜12年。"
+      },
+      {
+            "id": "ocic",
+            "name": "オシキャット",
+            "nameEn": "Ocicat",
+            "origin": "アメリカ",
+            "lat": 39.5,
+            "lng": -98.4,
+            "lifespan": "12〜14年",
+            "temperament": [
+                  "活発",
+                  "機敏",
+                  "好奇心旺盛",
+                  "甘えん坊",
+                  "友好的",
+                  "穏やか",
+                  "元気",
+                  "遊び好き",
+                  "社交的"
+            ],
+            "description": "アメリカ原産の猫種。気質は活発、機敏、好奇心旺盛。寿命は約12〜14年。"
+      },
+      {
+            "id": "orie",
+            "name": "オリエンタル",
+            "nameEn": "Oriental",
+            "origin": "アメリカ",
+            "lat": 39.5,
+            "lng": -98.4,
+            "lifespan": "12〜14年",
+            "temperament": [
+                  "精力的",
+                  "愛情深い",
+                  "賢い",
+                  "社交的",
+                  "遊び好き",
+                  "好奇心旺盛"
+            ],
+            "description": "アメリカ原産の猫種。気質は精力的、愛情深い、賢い。寿命は約12〜14年。"
+      },
+      {
+            "id": "amis",
+            "name": "オーストラリアン・ミスト",
+            "nameEn": "Australian Mist",
+            "origin": "オーストラリア",
+            "lat": -25.0,
+            "lng": 134.0,
+            "lifespan": "12〜16年",
+            "temperament": [
+                  "元気",
+                  "社交的",
+                  "遊び好き",
+                  "のんびり",
+                  "愛情深い"
+            ],
+            "description": "オーストラリア原産の猫種。気質は元気、社交的、遊び好き。寿命は約12〜16年。"
+      },
+      {
+            "id": "khao",
+            "name": "カオマニー",
+            "nameEn": "Khao Manee",
+            "origin": "タイ",
+            "lat": 15.0,
+            "lng": 100.0,
+            "lifespan": "10〜12年",
+            "temperament": [
+                  "落ち着いている",
+                  "のんびり",
+                  "よく鳴く",
+                  "遊び好き",
+                  "温和"
+            ],
+            "description": "タイ原産の猫種。気質は落ち着いている、のんびり、よく鳴く。寿命は約10〜12年。"
+      },
+      {
+            "id": "csho",
+            "name": "カラーポイント・ショートヘア",
+            "nameEn": "Colorpoint Shorthair",
+            "origin": "アメリカ",
+            "lat": 39.5,
+            "lng": -98.4,
+            "lifespan": "12〜16年",
+            "temperament": [
+                  "愛情深い",
+                  "賢い",
+                  "遊び好き",
+                  "社交的"
+            ],
+            "description": "アメリカ原産の猫種。気質は愛情深い、賢い、遊び好き。寿命は約12〜16年。"
+      },
+      {
+            "id": "cspa",
+            "name": "カリフォルニア・スパングルド",
+            "nameEn": "California Spangled",
+            "origin": "アメリカ",
+            "lat": 39.5,
+            "lng": -98.4,
+            "lifespan": "10〜14年",
+            "temperament": [
+                  "愛情深い",
+                  "好奇心旺盛",
+                  "賢い",
+                  "忠実",
+                  "社交的"
+            ],
+            "description": "アメリカ原産の猫種。気質は愛情深い、好奇心旺盛、賢い。寿命は約10〜14年。"
+      },
+      {
+            "id": "cypr",
+            "name": "キプロス",
+            "nameEn": "Cyprus",
+            "origin": "キプロス",
+            "lat": 35.0,
+            "lng": 33.0,
+            "lifespan": "12〜15年",
+            "temperament": [
+                  "愛情深い",
+                  "社交的"
+            ],
+            "description": "キプロス原産の猫種。気質は愛情深い、社交的。寿命は約12〜15年。"
+      },
+      {
+            "id": "kuri",
+            "name": "クリリアン・ボブテイル",
+            "nameEn": "Kurilian",
+            "origin": "ロシア",
+            "lat": 60.0,
+            "lng": 90.0,
+            "lifespan": "15〜20年",
+            "temperament": [
+                  "独立心が強い",
+                  "とても賢い",
+                  "利口",
+                  "探究心がある",
+                  "社交的",
+                  "遊び好き",
+                  "しつけやすい"
+            ],
+            "description": "ロシア原産の猫種。気質は独立心が強い、とても賢い、利口。寿命は約15〜20年。"
+      },
+      {
+            "id": "kora",
+            "name": "コラット",
+            "nameEn": "Korat",
+            "origin": "タイ",
+            "lat": 15.0,
+            "lng": 100.0,
+            "lifespan": "10〜15年",
+            "temperament": [
+                  "活発",
+                  "忠実",
+                  "とても賢い",
+                  "表情豊か",
+                  "しつけやすい"
+            ],
+            "description": "タイ原産の猫種。気質は活発、忠実、とても賢い。寿命は約10〜15年。"
+      },
+      {
+            "id": "crex",
+            "name": "コーニッシュ・レックス",
+            "nameEn": "Cornish Rex",
+            "origin": "イギリス",
+            "lat": 54.0,
+            "lng": -2.0,
+            "lifespan": "11〜14年",
+            "temperament": [
+                  "愛情深い",
+                  "賢い",
+                  "活発",
+                  "好奇心旺盛",
+                  "遊び好き"
+            ],
+            "description": "イギリス原産の猫種。気質は愛情深い、賢い、活発。寿命は約11〜14年。"
+      },
+      {
+            "id": "sibe",
+            "name": "サイベリアン",
+            "nameEn": "Siberian",
+            "origin": "ロシア",
+            "lat": 60.0,
+            "lng": 90.0,
+            "lifespan": "12〜15年",
+            "temperament": [
+                  "好奇心旺盛",
+                  "賢い",
+                  "忠実",
+                  "優しい",
+                  "機敏",
+                  "遊び好き",
+                  "愛情深い"
+            ],
+            "description": "ロシア原産の猫種。気質は好奇心旺盛、賢い、忠実。寿命は約12〜15年。"
+      },
+      {
+            "id": "cymr",
+            "name": "サイミック",
+            "nameEn": "Cymric",
+            "origin": "カナダ",
+            "lat": 56.0,
+            "lng": -106.0,
+            "lifespan": "8〜14年",
+            "temperament": [
+                  "穏やか",
+                  "忠実",
+                  "賢い",
+                  "遊び好き"
+            ],
+            "description": "カナダ原産の猫種。気質は穏やか、忠実、賢い。寿命は約8〜14年。"
+      },
+      {
+            "id": "sava",
+            "name": "サバンナ",
+            "nameEn": "Savannah",
+            "origin": "アメリカ",
+            "lat": 39.5,
+            "lng": -98.4,
+            "lifespan": "17〜20年",
+            "temperament": [
+                  "好奇心旺盛",
+                  "社交的",
+                  "賢い",
+                  "忠実",
+                  "物おじしない",
+                  "冒険好き",
+                  "愛情深い"
+            ],
+            "description": "アメリカ原産の猫種。気質は好奇心旺盛、社交的、賢い。寿命は約17〜20年。"
+      },
+      {
+            "id": "chau",
+            "name": "シャウジー",
+            "nameEn": "Chausie",
+            "origin": "エジプト",
+            "lat": 26.8,
+            "lng": 30.8,
+            "lifespan": "12〜14年",
+            "temperament": [
+                  "愛情深い",
+                  "賢い",
+                  "遊び好き",
+                  "社交的"
+            ],
+            "description": "エジプト原産の猫種。気質は愛情深い、賢い、遊び好き。寿命は約12〜14年。"
+      },
+      {
+            "id": "siam",
+            "name": "シャム（サイアミーズ）",
+            "nameEn": "Siamese",
+            "origin": "タイ",
+            "lat": 15.0,
+            "lng": 100.0,
+            "lifespan": "12〜15年",
+            "temperament": [
+                  "活発",
+                  "機敏",
+                  "利口",
+                  "社交的",
+                  "愛情深い",
+                  "精力的"
+            ],
+            "description": "タイ原産の猫種。気質は活発、機敏、利口。寿命は約12〜15年。"
+      },
+      {
+            "id": "char",
+            "name": "シャルトリュー",
+            "nameEn": "Chartreux",
+            "origin": "フランス",
+            "lat": 46.6,
+            "lng": 2.4,
+            "lifespan": "12〜15年",
+            "temperament": [
+                  "愛情深い",
+                  "忠実",
+                  "賢い",
+                  "社交的",
+                  "元気",
+                  "遊び好き"
+            ],
+            "description": "フランス原産の猫種。気質は愛情深い、忠実、賢い。寿命は約12〜15年。"
+      },
+      {
+            "id": "ctif",
+            "name": "シャンティリー・ティファニー",
+            "nameEn": "Chantilly-Tiffany",
+            "origin": "アメリカ",
+            "lat": 39.5,
+            "lng": -98.4,
+            "lifespan": "14〜16年",
+            "temperament": [
+                  "愛情深い",
+                  "甘えん坊",
+                  "よく構ってほしがる",
+                  "忠実"
+            ],
+            "description": "アメリカ原産の猫種。気質は愛情深い、甘えん坊、よく構ってほしがる。寿命は約14〜16年。"
+      },
+      {
+            "id": "sing",
+            "name": "シンガプーラ",
+            "nameEn": "Singapura",
+            "origin": "シンガポール",
+            "lat": 1.35,
+            "lng": 103.8,
+            "lifespan": "12〜15年",
+            "temperament": [
+                  "愛情深い",
+                  "好奇心旺盛",
+                  "おっとり",
+                  "賢い",
+                  "よく構ってほしがる",
+                  "元気",
+                  "忠実"
+            ],
+            "description": "シンガポール原産の猫種。気質は愛情深い、好奇心旺盛、おっとり。寿命は約12〜15年。"
+      },
+      {
+            "id": "java",
+            "name": "ジャバニーズ",
+            "nameEn": "Javanese",
+            "origin": "アメリカ",
+            "lat": 39.5,
+            "lng": -98.4,
+            "lifespan": "10〜12年",
+            "temperament": [
+                  "活発",
+                  "献身的",
+                  "賢い",
+                  "遊び好き"
+            ],
+            "description": "アメリカ原産の猫種。気質は活発、献身的、賢い。寿命は約10〜12年。"
+      },
+      {
+            "id": "jbob",
+            "name": "ジャパニーズ・ボブテイル",
+            "nameEn": "Japanese Bobtail",
+            "origin": "日本",
+            "lat": 36.0,
+            "lng": 138.0,
+            "lifespan": "14〜16年",
+            "temperament": [
+                  "活発",
+                  "機敏",
+                  "利口",
+                  "おっとり",
+                  "賢い",
+                  "元気",
+                  "忠実",
+                  "遊び好き",
+                  "社交的"
+            ],
+            "description": "日本原産の猫種。気質は活発、機敏、利口。寿命は約14〜16年。"
+      },
+      {
+            "id": "sfol",
+            "name": "スコティッシュ・フォールド",
+            "nameEn": "Scottish Fold",
+            "origin": "イギリス",
+            "lat": 54.0,
+            "lng": -2.0,
+            "lifespan": "11〜14年",
+            "temperament": [
+                  "愛情深い",
+                  "賢い",
+                  "忠実",
+                  "遊び好き",
+                  "社交的",
+                  "優しい"
+            ],
+            "description": "イギリス原産の猫種。気質は愛情深い、賢い、忠実。寿命は約11〜14年。"
+      },
+      {
+            "id": "snow",
+            "name": "スノーシュー",
+            "nameEn": "Snowshoe",
+            "origin": "アメリカ",
+            "lat": 39.5,
+            "lng": -98.4,
+            "lifespan": "14〜19年",
+            "temperament": [
+                  "愛情深い",
+                  "社交的",
+                  "賢い",
+                  "優しい気質"
+            ],
+            "description": "アメリカ原産の猫種。気質は愛情深い、社交的、賢い。寿命は約14〜19年。"
+      },
+      {
+            "id": "sphy",
+            "name": "スフィンクス",
+            "nameEn": "Sphynx",
+            "origin": "カナダ",
+            "lat": 56.0,
+            "lng": -106.0,
+            "lifespan": "12〜14年",
+            "temperament": [
+                  "忠実",
+                  "探究心がある",
+                  "友好的",
+                  "静か",
+                  "穏やか"
+            ],
+            "description": "カナダ原産の猫種。気質は忠実、探究心がある、友好的。寿命は約12〜14年。"
+      },
+      {
+            "id": "srex",
+            "name": "セルカーク・レックス",
+            "nameEn": "Selkirk Rex",
+            "origin": "アメリカ",
+            "lat": 39.5,
+            "lng": -98.4,
+            "lifespan": "14〜15年",
+            "temperament": [
+                  "活発",
+                  "愛情深い",
+                  "甘えん坊",
+                  "穏やか",
+                  "忍耐強い",
+                  "遊び好き",
+                  "静か",
+                  "社交的"
+            ],
+            "description": "アメリカ原産の猫種。気質は活発、愛情深い、甘えん坊。寿命は約14〜15年。"
+      },
+      {
+            "id": "soma",
+            "name": "ソマリ",
+            "nameEn": "Somali",
+            "origin": "ソマリア",
+            "lat": 6.0,
+            "lng": 46.0,
+            "lifespan": "12〜16年",
+            "temperament": [
+                  "いたずら好き",
+                  "粘り強い",
+                  "賢い",
+                  "愛情深い",
+                  "穏やか",
+                  "よく構ってほしがる",
+                  "忠実"
+            ],
+            "description": "ソマリア原産の猫種。気質はいたずら好き、粘り強い、賢い。寿命は約12〜16年。"
+      },
+      {
+            "id": "tang",
+            "name": "ターキッシュ・アンゴラ",
+            "nameEn": "Turkish Angora",
+            "origin": "トルコ",
+            "lat": 39.0,
+            "lng": 35.0,
+            "lifespan": "15〜18年",
+            "temperament": [
+                  "愛情深い",
+                  "機敏",
+                  "利口",
+                  "穏やか",
+                  "賢い",
+                  "遊び好き",
+                  "社交的"
+            ],
+            "description": "トルコ原産の猫種。気質は愛情深い、機敏、利口。寿命は約15〜18年。"
+      },
+      {
+            "id": "tvan",
+            "name": "ターキッシュ・バン",
+            "nameEn": "Turkish Van",
+            "origin": "トルコ",
+            "lat": 39.0,
+            "lng": 35.0,
+            "lifespan": "12〜17年",
+            "temperament": [
+                  "機敏",
+                  "賢い",
+                  "忠実",
+                  "遊び好き",
+                  "精力的"
+            ],
+            "description": "トルコ原産の猫種。気質は機敏、賢い、忠実。寿命は約12〜17年。"
+      },
+      {
+            "id": "chee",
+            "name": "チートー",
+            "nameEn": "Cheetoh",
+            "origin": "アメリカ",
+            "lat": 39.5,
+            "lng": -98.4,
+            "lifespan": "12〜14年",
+            "temperament": [
+                  "愛情深い",
+                  "穏やか",
+                  "賢い",
+                  "社交的"
+            ],
+            "description": "アメリカ原産の猫種。気質は愛情深い、穏やか、賢い。寿命は約12〜14年。"
+      },
+      {
+            "id": "drex",
+            "name": "デボン・レックス",
+            "nameEn": "Devon Rex",
+            "origin": "イギリス",
+            "lat": 54.0,
+            "lng": -2.0,
+            "lifespan": "10〜15年",
+            "temperament": [
+                  "とても人懐っこい",
+                  "いたずら好き",
+                  "忠実",
+                  "社交的",
+                  "遊び好き"
+            ],
+            "description": "イギリス原産の猫種。気質はとても人懐っこい、いたずら好き、忠実。寿命は約10〜15年。"
+      },
+      {
+            "id": "toyg",
+            "name": "トイガー",
+            "nameEn": "Toyger",
+            "origin": "アメリカ",
+            "lat": 39.5,
+            "lng": -98.4,
+            "lifespan": "12〜15年",
+            "temperament": [
+                  "遊び好き",
+                  "社交的",
+                  "賢い"
+            ],
+            "description": "アメリカ原産の猫種。気質は遊び好き、社交的、賢い。寿命は約12〜15年。"
+      },
+      {
+            "id": "tonk",
+            "name": "トンキニーズ",
+            "nameEn": "Tonkinese",
+            "origin": "カナダ",
+            "lat": 56.0,
+            "lng": -106.0,
+            "lifespan": "14〜16年",
+            "temperament": [
+                  "好奇心旺盛",
+                  "賢い",
+                  "社交的",
+                  "元気",
+                  "物おじしない",
+                  "遊び好き",
+                  "愛情深い"
+            ],
+            "description": "カナダ原産の猫種。気質は好奇心旺盛、賢い、社交的。寿命は約14〜16年。"
+      },
+      {
+            "id": "lihu",
+            "name": "ドラゴン・リー（中国狸花猫）",
+            "nameEn": "Dragon Li",
+            "origin": "中国",
+            "lat": 35.0,
+            "lng": 105.0,
+            "lifespan": "12〜15年",
+            "temperament": [
+                  "賢い",
+                  "友好的",
+                  "穏やか",
+                  "愛情深い",
+                  "忠実"
+            ],
+            "description": "中国原産の猫種。気質は賢い、友好的、穏やか。寿命は約12〜15年。"
+      },
+      {
+            "id": "dons",
+            "name": "ドンスコイ",
+            "nameEn": "Donskoy",
+            "origin": "ロシア",
+            "lat": 60.0,
+            "lng": 90.0,
+            "lifespan": "12〜15年",
+            "temperament": [
+                  "遊び好き",
+                  "愛情深い",
+                  "忠実",
+                  "社交的"
+            ],
+            "description": "ロシア原産の猫種。気質は遊び好き、愛情深い、忠実。寿命は約12〜15年。"
+      },
+      {
+            "id": "nebe",
+            "name": "ネベロング",
+            "nameEn": "Nebelung",
+            "origin": "アメリカ",
+            "lat": 39.5,
+            "lng": -98.4,
+            "lifespan": "11〜16年",
+            "temperament": [
+                  "穏やか",
+                  "静か",
+                  "内気",
+                  "遊び好き"
+            ],
+            "description": "アメリカ原産の猫種。気質は穏やか、静か、内気。寿命は約11〜16年。"
+      },
+      {
+            "id": "norw",
+            "name": "ノルウェージャン・フォレスト・キャット",
+            "nameEn": "Norwegian Forest Cat",
+            "origin": "ノルウェー",
+            "lat": 62.0,
+            "lng": 10.0,
+            "lifespan": "12〜16年",
+            "temperament": [
+                  "優しい",
+                  "活発",
+                  "賢い",
+                  "社交的",
+                  "遊び好き",
+                  "元気",
+                  "好奇心旺盛"
+            ],
+            "description": "ノルウェー原産の猫種。気質は優しい、活発、賢い。寿命は約12〜16年。"
+      },
+      {
+            "id": "hbro",
+            "name": "ハバナ・ブラウン",
+            "nameEn": "Havana Brown",
+            "origin": "イギリス",
+            "lat": 54.0,
+            "lng": -2.0,
+            "lifespan": "10〜15年",
+            "temperament": [
+                  "愛情深い",
+                  "好奇心旺盛",
+                  "甘えん坊",
+                  "友好的",
+                  "賢い",
+                  "遊び好き"
+            ],
+            "description": "イギリス原産の猫種。気質は愛情深い、好奇心旺盛、甘えん坊。寿命は約10〜15年。"
+      },
+      {
+            "id": "bali",
+            "name": "バリニーズ",
+            "nameEn": "Balinese",
+            "origin": "アメリカ",
+            "lat": 39.5,
+            "lng": -98.4,
+            "lifespan": "10〜15年",
+            "temperament": [
+                  "愛情深い",
+                  "賢い",
+                  "遊び好き"
+            ],
+            "description": "アメリカ原産の猫種。気質は愛情深い、賢い、遊び好き。寿命は約10〜15年。"
+      },
+      {
+            "id": "bamb",
+            "name": "バンビーノ",
+            "nameEn": "Bambino",
+            "origin": "アメリカ",
+            "lat": 39.5,
+            "lng": -98.4,
+            "lifespan": "12〜14年",
+            "temperament": [
+                  "愛情深い",
+                  "元気",
+                  "友好的",
+                  "賢い"
+            ],
+            "description": "アメリカ原産の猫種。気質は愛情深い、元気、友好的。寿命は約12〜14年。"
+      },
+      {
+            "id": "birm",
+            "name": "バーマン（神聖バーマン）",
+            "nameEn": "Birman",
+            "origin": "フランス",
+            "lat": 46.6,
+            "lng": 2.4,
+            "lifespan": "14〜15年",
+            "temperament": [
+                  "愛情深い",
+                  "活発",
+                  "穏やか",
+                  "社交的"
+            ],
+            "description": "フランス原産の猫種。気質は愛情深い、活発、穏やか。寿命は約14〜15年。"
+      },
+      {
+            "id": "buri",
+            "name": "バーミラ",
+            "nameEn": "Burmilla",
+            "origin": "イギリス",
+            "lat": 54.0,
+            "lng": -2.0,
+            "lifespan": "10〜15年",
+            "temperament": [
+                  "おっとり",
+                  "友好的",
+                  "賢い",
+                  "元気",
+                  "遊び好き",
+                  "社交的"
+            ],
+            "description": "イギリス原産の猫種。気質はおっとり、友好的、賢い。寿命は約10〜15年。"
+      },
+      {
+            "id": "bure",
+            "name": "バーミーズ",
+            "nameEn": "Burmese",
+            "origin": "ミャンマー（ビルマ）",
+            "lat": 21.0,
+            "lng": 96.0,
+            "lifespan": "15〜16年",
+            "temperament": [
+                  "好奇心旺盛",
+                  "賢い",
+                  "穏やか",
+                  "社交的",
+                  "よく構ってほしがる",
+                  "遊び好き",
+                  "元気"
+            ],
+            "description": "ミャンマー（ビルマ）原産の猫種。気質は好奇心旺盛、賢い、穏やか。寿命は約15〜16年。"
+      },
+      {
+            "id": "hima",
+            "name": "ヒマラヤン",
+            "nameEn": "Himalayan",
+            "origin": "アメリカ",
+            "lat": 39.5,
+            "lng": -98.4,
+            "lifespan": "9〜15年",
+            "temperament": [
+                  "甘えん坊",
+                  "穏やか",
+                  "賢い",
+                  "静か",
+                  "社交的"
+            ],
+            "description": "アメリカ原産の猫種。気質は甘えん坊、穏やか、賢い。寿命は約9〜15年。"
+      },
+      {
+            "id": "pixi",
+            "name": "ピクシーボブ",
+            "nameEn": "Pixie-bob",
+            "origin": "アメリカ",
+            "lat": 39.5,
+            "lng": -98.4,
+            "lifespan": "13〜16年",
+            "temperament": [
+                  "愛情深い",
+                  "社交的",
+                  "賢い",
+                  "忠実"
+            ],
+            "description": "アメリカ原産の猫種。気質は愛情深い、社交的、賢い。寿命は約13〜16年。"
+      },
+      {
+            "id": "bsho",
+            "name": "ブリティッシュ・ショートヘア",
+            "nameEn": "British Shorthair",
+            "origin": "イギリス",
+            "lat": 54.0,
+            "lng": -2.0,
+            "lifespan": "12〜17年",
+            "temperament": [
+                  "愛情深い",
+                  "おっとり",
+                  "穏やか",
+                  "忠実",
+                  "忍耐強い",
+                  "落ち着いている"
+            ],
+            "description": "イギリス原産の猫種。気質は愛情深い、おっとり、穏やか。寿命は約12〜17年。"
+      },
+      {
+            "id": "bslo",
+            "name": "ブリティッシュ・ロングヘア",
+            "nameEn": "British Longhair",
+            "origin": "イギリス",
+            "lat": 54.0,
+            "lng": -2.0,
+            "lifespan": "12〜14年",
+            "temperament": [
+                  "愛情深い",
+                  "おっとり",
+                  "独立心が強い",
+                  "賢い",
+                  "忠実",
+                  "社交的"
+            ],
+            "description": "イギリス原産の猫種。気質は愛情深い、おっとり、独立心が強い。寿命は約12〜14年。"
+      },
+      {
+            "id": "beng",
+            "name": "ベンガル",
+            "nameEn": "Bengal",
+            "origin": "アメリカ",
+            "lat": 39.5,
+            "lng": -98.4,
+            "lifespan": "12〜15年",
+            "temperament": [
+                  "警戒心がある",
+                  "機敏",
+                  "精力的",
+                  "甘えん坊",
+                  "賢い"
+            ],
+            "description": "アメリカ原産の猫種。気質は警戒心がある、機敏、精力的。寿命は約12〜15年。"
+      },
+      {
+            "id": "pers",
+            "name": "ペルシャ",
+            "nameEn": "Persian",
+            "origin": "イラン（ペルシャ）",
+            "lat": 32.0,
+            "lng": 53.0,
+            "lifespan": "14〜15年",
+            "temperament": [
+                  "愛情深い",
+                  "忠実",
+                  "Sedate",
+                  "静か"
+            ],
+            "description": "イラン（ペルシャ）原産の猫種。気質は愛情深い、忠実、Sedate。寿命は約14〜15年。"
+      },
+      {
+            "id": "bomb",
+            "name": "ボンベイ",
+            "nameEn": "Bombay",
+            "origin": "アメリカ",
+            "lat": 39.5,
+            "lng": -98.4,
+            "lifespan": "12〜16年",
+            "temperament": [
+                  "愛情深い",
+                  "甘えん坊",
+                  "穏やか",
+                  "賢い",
+                  "遊び好き"
+            ],
+            "description": "アメリカ原産の猫種。気質は愛情深い、甘えん坊、穏やか。寿命は約12〜16年。"
+      },
+      {
+            "id": "mala",
+            "name": "マラヤン",
+            "nameEn": "Malayan",
+            "origin": "イギリス",
+            "lat": 54.0,
+            "lng": -2.0,
+            "lifespan": "12〜18年",
+            "temperament": [
+                  "愛情深い",
+                  "よく構ってほしがる",
+                  "遊び好き",
+                  "社交的"
+            ],
+            "description": "イギリス原産の猫種。気質は愛情深い、よく構ってほしがる、遊び好き。寿命は約12〜18年。"
+      },
+      {
+            "id": "manx",
+            "name": "マンクス",
+            "nameEn": "Manx",
+            "origin": "マン島",
+            "lat": 54.2,
+            "lng": -4.5,
+            "lifespan": "12〜14年",
+            "temperament": [
+                  "おっとり",
+                  "賢い",
+                  "忠実",
+                  "遊び好き",
+                  "社交的"
+            ],
+            "description": "マン島原産の猫種。気質はおっとり、賢い、忠実。寿命は約12〜14年。"
+      },
+      {
+            "id": "munc",
+            "name": "マンチカン",
+            "nameEn": "Munchkin",
+            "origin": "アメリカ",
+            "lat": 39.5,
+            "lng": -98.4,
+            "lifespan": "10〜15年",
+            "temperament": [
+                  "機敏",
+                  "おっとり",
+                  "賢い",
+                  "遊び好き"
+            ],
+            "description": "アメリカ原産の猫種。気質は機敏、おっとり、賢い。寿命は約10〜15年。"
+      },
+      {
+            "id": "mcoo",
+            "name": "メインクーン",
+            "nameEn": "Maine Coon",
+            "origin": "アメリカ",
+            "lat": 39.5,
+            "lng": -98.4,
+            "lifespan": "12〜15年",
+            "temperament": [
+                  "順応性が高い",
+                  "賢い",
+                  "愛情深い",
+                  "穏やか",
+                  "独立心が強い"
+            ],
+            "description": "アメリカ原産の猫種。気質は順応性が高い、賢い、愛情深い。寿命は約12〜15年。"
+      },
+      {
+            "id": "ycho",
+            "name": "ヨーク・チョコレート",
+            "nameEn": "York Chocolate",
+            "origin": "アメリカ",
+            "lat": 39.5,
+            "lng": -98.4,
+            "lifespan": "13〜15年",
+            "temperament": [
+                  "遊び好き",
+                  "社交的",
+                  "賢い",
+                  "好奇心旺盛",
+                  "友好的"
+            ],
+            "description": "アメリカ原産の猫種。気質は遊び好き、社交的、賢い。寿命は約13〜15年。"
+      },
+      {
+            "id": "ebur",
+            "name": "ヨーロピアン・バーミーズ",
+            "nameEn": "European Burmese",
+            "origin": "ミャンマー（ビルマ）",
+            "lat": 21.0,
+            "lng": 96.0,
+            "lifespan": "10〜15年",
+            "temperament": [
+                  "優しい",
+                  "愛情深い",
+                  "忠実"
+            ],
+            "description": "ミャンマー（ビルマ）原産の猫種。気質は優しい、愛情深い、忠実。寿命は約10〜15年。"
+      },
+      {
+            "id": "raga",
+            "name": "ラガマフィン",
+            "nameEn": "Ragamuffin",
+            "origin": "アメリカ",
+            "lat": 39.5,
+            "lng": -98.4,
+            "lifespan": "12〜16年",
+            "temperament": [
+                  "愛情深い",
+                  "友好的",
+                  "穏やか",
+                  "落ち着いている"
+            ],
+            "description": "アメリカ原産の猫種。気質は愛情深い、友好的、穏やか。寿命は約12〜16年。"
+      },
+      {
+            "id": "ragd",
+            "name": "ラグドール",
+            "nameEn": "Ragdoll",
+            "origin": "アメリカ",
+            "lat": 39.5,
+            "lng": -98.4,
+            "lifespan": "12〜17年",
+            "temperament": [
+                  "愛情深い",
+                  "友好的",
+                  "穏やか",
+                  "静か",
+                  "おっとり"
+            ],
+            "description": "アメリカ原産の猫種。気質は愛情深い、友好的、穏やか。寿命は約12〜17年。"
+      },
+      {
+            "id": "lape",
+            "name": "ラパーマ",
+            "nameEn": "LaPerm",
+            "origin": "タイ",
+            "lat": 15.0,
+            "lng": 100.0,
+            "lifespan": "10〜15年",
+            "temperament": [
+                  "愛情深い",
+                  "友好的",
+                  "穏やか",
+                  "賢い",
+                  "遊び好き",
+                  "静か"
+            ],
+            "description": "タイ原産の猫種。気質は愛情深い、友好的、穏やか。寿命は約10〜15年。"
+      },
+      {
+            "id": "rblu",
+            "name": "ロシアン・ブルー",
+            "nameEn": "Russian Blue",
+            "origin": "ロシア",
+            "lat": 60.0,
+            "lng": 90.0,
+            "lifespan": "10〜16年",
+            "temperament": [
+                  "活発",
+                  "甘えん坊",
+                  "おっとり",
+                  "穏やか",
+                  "賢い",
+                  "忠実",
+                  "遊び好き",
+                  "静か"
+            ],
+            "description": "ロシア原産の猫種。気質は活発、甘えん坊、おっとり。寿命は約10〜16年。"
+      }
+];
+
+    // 同一座標に複数猫種が重なってクリックできなくなるのを防ぐため、円状に少し散らす。
+    const coordGroups = {};
+    BREEDS.forEach(b => {
+      const key = b.lat.toFixed(1) + ',' + b.lng.toFixed(1);
+      (coordGroups[key] || (coordGroups[key] = [])).push(b);
+    });
+    Object.values(coordGroups).forEach(group => {
+      if (group.length < 2) return;
+      const baseLat = group[0].lat, baseLng = group[0].lng;
+      const radius = 1.6; // 度
+      const lngScale = 1 / Math.max(0.25, Math.cos(baseLat * Math.PI / 180));
+      group.forEach((b, i) => {
+        const ang = (2 * Math.PI * i) / group.length;
+        const ring = 1 + Math.floor(i / 12) * 0.6; // 多い国は二重・三重の円に
+        b.lat = baseLat + radius * ring * Math.sin(ang);
+        b.lng = baseLng + radius * ring * Math.cos(ang) * lngScale;
+      });
+    });
+
+    const el = document.getElementById('globe');
+    const dims = () => {
+      const r = el.getBoundingClientRect();
+      return {
+        w: r.width || window.innerWidth || document.documentElement.clientWidth || 800,
+        h: r.height || window.innerHeight || document.documentElement.clientHeight || 600
+      };
+    };
+    const d0 = dims();
+    // タッチ端末ではマーカーを大きくしてタップしやすくする
+    const coarsePointer = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    const world = Globe()
+      (el)
+      .globeImageUrl('https://unpkg.com/three-globe@2.31.0/example/img/earth-blue-marble.jpg')
+      .backgroundColor('#0b1021')
+      .width(d0.w)
+      .height(d0.h)
+      .pointsData(BREEDS)
+      .pointLat(d => d.lat)
+      .pointLng(d => d.lng)
+      .pointColor(() => '#ff8ab0')
+      .pointAltitude(0.015)
+      .pointRadius(coarsePointer ? 0.5 : 0.3)
+      .pointLabel(d => `${d.name}（${d.nameEn}）`);
+    world.controls().autoRotate = true;
+    world.controls().autoRotateSpeed = 0.6;
+    const resize = () => {
+      const d = dims();
+      world.width(d.w).height(d.h);
+    };
+    window.addEventListener('resize', resize);
+    if (window.ResizeObserver) {
+      new ResizeObserver(resize).observe(el);
+    }
+    requestAnimationFrame(resize);
+    setTimeout(resize, 200);
+
+    const panel = document.getElementById('panel');
+    document.getElementById('panel-close').addEventListener('click', () => panel.classList.add('hidden'));
+
+    function renderMeta(d) {
+      const dl = document.getElementById('panel-meta');
+      dl.replaceChildren();
+      const rows = [
+        ['出身地', d.origin],
+        ['寿命', d.lifespan],
+        ['気質', Array.isArray(d.temperament) ? d.temperament.join('、') : ''],
+      ];
+      for (const [label, value] of rows) {
+        if (!value) continue;
+        const dt = document.createElement('dt');
+        dt.textContent = label;
+        const dd = document.createElement('dd');
+        dd.textContent = value;
+        dl.append(dt, dd);
+      }
+    }
+
+    let photoSeq = 0;
+    async function loadPhoto(breed) {
+      const seq = ++photoSeq; // 連続クリック時に古い結果で上書きしないためのトークン
+      const box = document.getElementById('panel-photo');
+      box.style.backgroundImage = '';
+      box.textContent = '写真を読み込み中…';
+      try {
+        const res = await fetch(`https://api.thecatapi.com/v1/images/search?breed_ids=${breed.id}&limit=1`);
+        if (seq !== photoSeq) return;
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        if (seq !== photoSeq) return;
+        if (Array.isArray(data) && data.length && data[0].url) {
+          const url = data[0].url;
+          const img = new Image();
+          img.onload = () => {
+            if (seq !== photoSeq) return;
+            box.textContent = '';
+            box.style.backgroundImage = `url("${url}")`;
+          };
+          img.onerror = () => { if (seq === photoSeq) box.textContent = '写真を読み込めませんでした'; };
+          img.src = url;
+        } else {
+          box.textContent = '写真が見つかりませんでした';
+        }
+      } catch (e) {
+        if (seq === photoSeq) box.textContent = '写真を読み込めませんでした';
+      }
+    }
+
+    function showBreed(d) {
+      document.getElementById('panel-name').textContent = d.name;
+      document.getElementById('panel-name-en').textContent = d.nameEn;
+      document.getElementById('panel-desc').textContent = d.description || '';
+      renderMeta(d);
+      loadPhoto(d);
+      panel.classList.remove('hidden');
+      world.controls().autoRotate = false;
+      world.pointOfView({ lat: d.lat, lng: d.lng, altitude: 1.6 }, 800);
+    }
+
+    world.onPointClick(showBreed);
+
+    const datalist = document.getElementById('breed-list');
+    BREEDS.forEach(b => {
+      const opt = document.createElement('option');
+      opt.value = b.name;
+      datalist.appendChild(opt);
+    });
+    document.getElementById('breed-count').textContent = `全${BREEDS.length}猫種を表示中`;
+
+    document.getElementById('search-input').addEventListener('change', (e) => {
+      const v = e.target.value.trim();
+      const match = BREEDS.find(b => b.name === v || b.nameEn.toLowerCase() === v.toLowerCase());
+      if (match) showBreed(match);
+    });
+  </script>
+</body>
+</html>
